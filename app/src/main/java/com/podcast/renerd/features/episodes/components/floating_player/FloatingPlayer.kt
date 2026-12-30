@@ -20,6 +20,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.podcast.renerd.R
 import com.podcast.renerd.core.extentions.*
+import com.podcast.renerd.core.singletons.ColorsManager
 import com.podcast.renerd.core.utils.convertMillisecondsToTime
 import com.podcast.renerd.databinding.CFloatingPlayerLayoutBinding
 import com.podcast.renerd.services.AudioService3
@@ -275,9 +276,12 @@ class FloatingPlayer @JvmOverloads constructor(
         binding.miniPlayerPoster.startSkeletonAnimation(20f)
         binding.mainPlayerPoster.startSkeletonAnimation(30f)
 
+        val episodeAudioUrl = episode.audioUrl
         binding.miniPlayerPoster.load(episode.imageUrl) {
             target(
                 onSuccess = { drawable ->
+                    if (currentEpisode.audioUrl != episodeAudioUrl) return@target
+
                     binding.miniPlayerPoster.getSizes { width, height ->
                         val crop = drawable.cropCenterSection(widthDp = width, heightDp = height, resources)
                         binding.miniPlayerPoster.setImageDrawable(crop.toAllRoundedDrawable(20f))
@@ -288,24 +292,31 @@ class FloatingPlayer @JvmOverloads constructor(
                         binding.mainPlayerPoster.setImageDrawable(resize.toAllRoundedDrawable(16f))
                         binding.mainPlayerPoster.stopSkeletonAnimation()
                     }
-                    binding.mainPlayerPoster.getPalletColors { colors ->
+
+                    drawable.getPalletColors { colors ->
+                        if (currentEpisode.audioUrl != episodeAudioUrl) return@getPalletColors
                         val (color1, color2) = colors
-                        try {
-                            binding.mainContainer.styleBackground(
-                                backgroundColorsList = mutableListOf(darkenColor(color1, 97.0), darkenColor(color2, 65.0)),
-                                topLeftRadius = 40f,
-                                topRightRadius = 40f
-                            )
-                            onBackgroundCollorsChangeCallback?.invoke(darkenColor(color1, 90.0), darkenColor(color2, 70.0))
-                        } catch (_: Exception) { }
+                        applyPlayerColors(color1, color2)
                     }
                 },
                 onError = {
                     binding.miniPlayerPoster.setImageResource(R.drawable.background)
                     binding.mainPlayerPoster.setImageResource(R.drawable.background)
+                    applyPlayerColors(ColorsManager.getColorHex(2), ColorsManager.getColorHex(3))
                 }
             )
         }
+    }
+
+    private fun applyPlayerColors(color1: String, color2: String) {
+        try {
+            binding.mainContainer.styleBackground(
+                backgroundColorsList = mutableListOf(darkenColor(color1, 97.0), darkenColor(color2, 65.0)),
+                topLeftRadius = 40f,
+                topRightRadius = 40f
+            )
+            onBackgroundCollorsChangeCallback?.invoke(darkenColor(color1, 90.0), darkenColor(color2, 70.0))
+        } catch (_: Exception) { }
     }
 
     override fun updateCurrentEpisode(episode: EpisodeViewModel) {

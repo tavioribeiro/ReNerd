@@ -224,31 +224,58 @@ fun ImageView.resetColorFilter(finalMatriz: FloatArray = defaultFinalMatriz) {
  * @param completion Função a ser executada após a extração das cores da paleta, recebendo um Pair com os códigos hexadecimais das cores.
  */
 fun ImageView.getPalletColors(onCompletation: ((Pair<String, String>) -> Unit)? = null) {
-
-    val defaultColor = ColorsManager.getColorHex(1)
-    var color1Hex = defaultColor
-    var color2Hex = defaultColor
-    if (this.drawable is BitmapDrawable) {
-        val bitmap: Bitmap = (this.drawable as BitmapDrawable).bitmap
-        Palette.from(bitmap).generate { palette ->
-
-            val color1 = palette?.vibrantSwatch?.rgb ?: 0
-            color1Hex = if (color1 != 0) {
-                String.format("%06X", (0xFFFFFF and color1))
-            } else {
-                defaultColor
-            }
-
-            val color2 = palette?.mutedSwatch?.rgb ?: 0
-            color2Hex = if (color2 != 0) {
-                String.format("%06X", (0xFFFFFF and color2))
-            } else {
-                defaultColor
-            }
-            onCompletation?.invoke(Pair("#$color1Hex", "#$color2Hex"))
-        }
+    val drawable = this.drawable
+    if (drawable != null) {
+        drawable.getPalletColors(onCompletation)
     } else {
-        onCompletation?.invoke(Pair("#$color1Hex", "#$color2Hex"))
+        onCompletation?.invoke(
+            Pair(ColorsManager.getColorHex(2), ColorsManager.getColorHex(3))
+        )
+    }
+}
+
+private fun Int.toRgbHexColor(): String = String.format("#%06X", 0xFFFFFF and this)
+
+fun Drawable.getPalletColors(onCompletation: ((Pair<String, String>) -> Unit)? = null) {
+    val defaultColor1 = ColorsManager.getColorHex(2)
+    val defaultColor2 = ColorsManager.getColorHex(3)
+
+    val bitmap: Bitmap? = when (this) {
+        is BitmapDrawable -> this.bitmap
+        else -> {
+            val width = intrinsicWidth.coerceAtLeast(1)
+            val height = intrinsicHeight.coerceAtLeast(1)
+            runCatching {
+                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bmp ->
+                    val canvas = Canvas(bmp)
+                    setBounds(0, 0, width, height)
+                    draw(canvas)
+                }
+            }.getOrNull()
+        }
+    }
+
+    if (bitmap == null) {
+        onCompletation?.invoke(Pair(defaultColor1, defaultColor2))
+        return
+    }
+
+    Palette.from(bitmap).generate { palette ->
+        val dominant = palette?.dominantSwatch?.rgb
+
+        val color1 = palette?.vibrantSwatch?.rgb
+            ?: palette?.lightVibrantSwatch?.rgb
+            ?: palette?.darkVibrantSwatch?.rgb
+            ?: dominant
+
+        val color2 = palette?.mutedSwatch?.rgb
+            ?: palette?.lightMutedSwatch?.rgb
+            ?: palette?.darkMutedSwatch?.rgb
+            ?: dominant
+
+        val color1Hex = color1?.toRgbHexColor() ?: defaultColor1
+        val color2Hex = color2?.toRgbHexColor() ?: defaultColor2
+        onCompletation?.invoke(Pair(color1Hex, color2Hex))
     }
 }
 
