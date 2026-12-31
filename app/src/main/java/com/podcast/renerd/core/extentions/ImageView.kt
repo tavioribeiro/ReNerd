@@ -67,7 +67,6 @@ fun ImageView.stopSkeletonAnimation() {
     (this.getTag(SKELETON_ANIMATOR_TAG) as? ValueAnimator)?.let {
         it.cancel()
         this.foreground = null
-        this.background = null
         this.setTag(SKELETON_ANIMATOR_TAG, null)
     }
 }
